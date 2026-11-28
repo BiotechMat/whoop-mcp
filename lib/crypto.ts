@@ -14,9 +14,9 @@ function key(purpose: string): Buffer {
   const cacheKey = `${config.tokenVersion}:${purpose}`;
   let k = keyCache.get(cacheKey);
   if (!k) {
-    // WHOOP token storage key is independent of MCP_TOKEN_VERSION so bumping it
-    // only revokes MCP client sessions, not the stored WHOOP credentials.
-    const info = purpose === "whoop-store" ? purpose : `${purpose}:v${config.tokenVersion}`;
+    // Provider token storage keys are independent of MCP_TOKEN_VERSION so bumping it
+    // only revokes MCP client sessions, not the stored WHOOP / Withings credentials.
+    const info = purpose === "whoop-store" || purpose === "withings-store" ? purpose : `${purpose}:v${config.tokenVersion}`;
     k = Buffer.from(hkdfSync("sha256", config.appSecret, "whoop-mcp", info, 32));
     keyCache.set(cacheKey, k);
   }

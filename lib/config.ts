@@ -63,3 +63,28 @@ export const WHOOP = {
 };
 
 export const MCP_SCOPE = "whoop:read";
+
+/**
+ * Withings public health data API (OAuth 2.0 web flow). Optional: with
+ * WITHINGS_CLIENT_ID unset the withings_* tools are not registered.
+ */
+export const WITHINGS = {
+  authUrl: "https://account.withings.com/oauth2_user/authorize2",
+  apiBase: "https://wbsapi.withings.net",
+  /** Comma-separated on the wire. metrics = body/heart measures, activity = steps, workouts, sleep. */
+  scopes: ["user.info", "user.metrics", "user.activity"],
+  callbackPath: "/withings/callback",
+};
+
+export function withingsConfigured(): boolean {
+  return !!process.env.WITHINGS_CLIENT_ID?.trim() && !!process.env.WITHINGS_CLIENT_SECRET?.trim();
+}
+
+export const withingsConfig = {
+  get clientId() {
+    return required("WITHINGS_CLIENT_ID");
+  },
+  get clientSecret() {
+    return required("WITHINGS_CLIENT_SECRET");
+  },
+};

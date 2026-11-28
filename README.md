@@ -1,6 +1,6 @@
 # whoop-mcp
 
-A personal, single-user [MCP](https://modelcontextprotocol.io) server for one WHOOP account. It runs on Vercel and lets ChatGPT, Claude and other MCP clients read your WHOOP recovery, HRV, sleep, strain and workout data through WHOOP's official Developer API v2.
+A personal, single-user [MCP](https://modelcontextprotocol.io) server for one WHOOP account, with optional Withings and tools.fit data alongside. It runs on Vercel and lets ChatGPT, Claude and other MCP clients read your WHOOP recovery, HRV, sleep, strain and workout data through WHOOP's official Developer API v2.
 
 - **MCP endpoint:** `https://<your-domain>/api/mcp` (Streamable HTTP)
 - **Read-only.** There is no database, no user accounts and no dashboard.
@@ -46,6 +46,15 @@ Optional, when `FITTOOLS_API_TOKEN` is set (see "tools.fit" below):
 | `fittools_food_diary` | Food diary: per-day kcal, protein, fat, carbs and water, plus each logged food |
 | `fittools_data` | Other documents saved to the tools.fit account (body metrics, calculator history, targets, supplements). Blood results are excluded by tools.fit |
 
+Optional, when `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` are set (see "Withings" below):
+
+| Tool | What it returns |
+|---|---|
+| `withings_body` | One record per weigh-in or reading: weight, fat %, muscle, bone, hydration, visceral fat, blood pressure, heart rate, pulse wave velocity, vascular age, SpO2, temperature, plus the weight change across the range |
+| `withings_activity` | Daily steps, distance, floors, active minutes by intensity, calories, heart rate |
+| `withings_sleep` | Sleep summaries: stages, efficiency, wake-ups, sleep score, heart and respiratory rate, snoring |
+| `withings_workouts` | Workouts recorded by Withings: activity, duration, calories, distance, heart-rate zones |
+
 Conventions:
 
 - Dates are `YYYY-MM-DD` in your local time. Each WHOOP day is labelled by the date you woke up.
@@ -63,6 +72,8 @@ Conventions:
 | `BLOB_READ_WRITE_TOKEN` | Added automatically when the Blob store is connected |
 | `PUBLIC_BASE_URL` | Optional. Defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL`. |
 | `MCP_TOKEN_VERSION` | Optional. Bump it to revoke every connected MCP client. |
+| `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET` | Optional. From your Withings developer application. Turns on the `withings_*` tools and `/withings/connect`. |
+| `ALLOW_WITHINGS_ACCOUNT_CHANGE` | Optional. `true` to allow binding a different Withings account. |
 | `FITTOOLS_API_TOKEN` | Optional. Turns on the `fittools_*` tools. Must equal `OWNER_API_TOKEN` on the tools.fit Vercel project. |
 | `FITTOOLS_API_URL` | Optional. Defaults to `https://tools.fit`. |
 | `FITTOOLS_TIME_ZONE` | Optional IANA zone for tools.fit dates. tools.fit defaults to `Europe/London`. |
@@ -80,10 +91,25 @@ To switch it on:
 
 With `FITTOOLS_API_TOKEN` unset the tools are not registered and this is a WHOOP-only server. The token never reaches an MCP client.
 
+## Withings
+
+The `withings_*` tools read the owner's Withings account through the Withings public health data API (the standard OAuth 2.0 web flow, with the `user.info`, `user.metrics` and `user.activity` scopes). It works the same way as WHOOP: you connect once, the tokens are encrypted into their own private Vercel Blob (`withings/tokens.enc`), access tokens (3 hours) refresh automatically and the rotating refresh token is always saved.
+
+To switch it on:
+
+1. At https://developer.withings.com/dashboard/ create an application (Public API integration). Set the callback URL to `https://<your-domain>/withings/callback`.
+2. Set `WITHINGS_CLIENT_ID` and `WITHINGS_CLIENT_SECRET` on this Vercel project (Production), then redeploy.
+3. Visit `https://<your-domain>/withings/connect`, enter the owner passphrase and approve access at Withings.
+4. Reconnect the connector in Claude or ChatGPT if the new tools do not appear.
+
+- **Withings disconnected** (a tool says "Withings authorisation required"): visit `/withings/connect` again.
+- Withings refresh tokens last a year and are renewed on every refresh, so regular use keeps the connection alive.
+- Which measurements appear depends on the devices you own. A measurement type this server has no name for is returned as `type_<code>`.
+
 ## Maintenance
 
 - **Redeploy:** `vercel deploy --prod`. You can also push to the linked Git repo, if one is connected.
-- **Run tests:** `npm test`. The tests run against a mock WHOOP API and a mock tools.fit, covering OAuth, token refresh and rotation, auth enforcement, the tools, pagination and errors.
+- **Run tests:** `npm test`. The tests run against a mock WHOOP API, a mock Withings API and a mock tools.fit, covering OAuth, token refresh and rotation, auth enforcement, the tools, pagination and errors.
 - **Local dev:** `vercel env pull .env.development.local`, then `npm run dev`. Without a Blob token, local dev uses in-memory storage.
 - **WHOOP disconnected** (a tool says "WHOOP authorisation required"): visit `https://<domain>/whoop/connect` again.
 - **Revoke ChatGPT/Claude access:** change `MCP_TOKEN_VERSION`, then redeploy. Every client has to reconnect.
