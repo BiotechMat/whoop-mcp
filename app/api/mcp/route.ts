@@ -2,6 +2,8 @@ import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { baseUrl, MCP_SCOPE } from "../../../lib/config";
 import { verifyAccessToken } from "../../../lib/oauth";
 import { registerTools } from "../../../lib/tools";
+import { fittoolsConfigured } from "../../../lib/fittools/client";
+import { FITTOOLS_INSTRUCTIONS, registerFittoolsTools } from "../../../lib/fittools/tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,11 +12,14 @@ export const maxDuration = 60;
 const handler = createMcpHandler(
   (server) => {
     registerTools(server);
+    // Optional second source: the owner's tools.fit gym tracker and food diary.
+    if (fittoolsConfigured()) registerFittoolsTools(server);
   },
   {
     serverInfo: { name: "whoop-mcp", version: "1.0.0" },
     instructions:
-      "Read-only access to the owner's WHOOP data (recovery, HRV, resting HR, sleep, strain, workouts). Dates are YYYY-MM-DD in the wearer's local time. Prefer whoop_today for 'today', whoop_summary for recent patterns, whoop_trends for longer periods.",
+      "Read-only access to the owner's WHOOP data (recovery, HRV, resting HR, sleep, strain, workouts). Dates are YYYY-MM-DD in the wearer's local time. Prefer whoop_today for 'today', whoop_summary for recent patterns, whoop_trends for longer periods." +
+      (fittoolsConfigured() ? FITTOOLS_INSTRUCTIONS : ""),
   },
 );
 
