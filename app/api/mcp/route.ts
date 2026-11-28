@@ -1,9 +1,10 @@
 import { createMcpHandler, withMcpAuth } from "mcp-handler";
-import { baseUrl, MCP_SCOPE } from "../../../lib/config";
+import { baseUrl, MCP_SCOPE, withingsConfigured } from "../../../lib/config";
 import { verifyAccessToken } from "../../../lib/oauth";
 import { registerTools } from "../../../lib/tools";
 import { fittoolsConfigured } from "../../../lib/fittools/client";
 import { FITTOOLS_INSTRUCTIONS, registerFittoolsTools } from "../../../lib/fittools/tools";
+import { registerWithingsTools, WITHINGS_INSTRUCTIONS } from "../../../lib/withings/tools";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,12 +15,15 @@ const handler = createMcpHandler(
     registerTools(server);
     // Optional second source: the owner's tools.fit gym tracker and food diary.
     if (fittoolsConfigured()) registerFittoolsTools(server);
+    // Optional third source: the owner's Withings scale, blood pressure, activity and sleep.
+    if (withingsConfigured()) registerWithingsTools(server);
   },
   {
     serverInfo: { name: "whoop-mcp", version: "1.0.0" },
     instructions:
       "Read-only access to the owner's WHOOP data (recovery, HRV, resting HR, sleep, strain, workouts). Dates are YYYY-MM-DD in the wearer's local time. Prefer whoop_today for 'today', whoop_summary for recent patterns, whoop_trends for longer periods." +
-      (fittoolsConfigured() ? FITTOOLS_INSTRUCTIONS : ""),
+      (fittoolsConfigured() ? FITTOOLS_INSTRUCTIONS : "") +
+      (withingsConfigured() ? WITHINGS_INSTRUCTIONS : ""),
   },
 );
 
