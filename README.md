@@ -37,6 +37,15 @@ There are two separate auth systems:
 | `whoop_trends` | 7–365-day stats (mean, sd, min, max, n, slope per week) for every metric, with weekly or daily rows and workouts by sport |
 | `whoop_summary` | Recent window compared with a baseline window, daily rows, body measurements, sleep debt |
 
+Optional, when `FITTOOLS_API_TOKEN` is set (see "tools.fit" below):
+
+| Tool | What it returns |
+|---|---|
+| `fittools_workouts` | Strength training logged in the tools.fit gym tracker: exercises, every completed set (kg, reps, RPE), volume, estimated 1RM. `exercise` narrows to one lift and adds its all-time bests |
+| `fittools_routines` | Saved routines: planned sets and scheduled weekdays |
+| `fittools_food_diary` | Food diary: per-day kcal, protein, fat, carbs and water, plus each logged food |
+| `fittools_data` | Other documents saved to the tools.fit account (body metrics, calculator history, targets, supplements). Blood results are excluded by tools.fit |
+
 Conventions:
 
 - Dates are `YYYY-MM-DD` in your local time. Each WHOOP day is labelled by the date you woke up.
@@ -54,11 +63,27 @@ Conventions:
 | `BLOB_READ_WRITE_TOKEN` | Added automatically when the Blob store is connected |
 | `PUBLIC_BASE_URL` | Optional. Defaults to `https://$VERCEL_PROJECT_PRODUCTION_URL`. |
 | `MCP_TOKEN_VERSION` | Optional. Bump it to revoke every connected MCP client. |
+| `FITTOOLS_API_TOKEN` | Optional. Turns on the `fittools_*` tools. Must equal `OWNER_API_TOKEN` on the tools.fit Vercel project. |
+| `FITTOOLS_API_URL` | Optional. Defaults to `https://tools.fit`. |
+| `FITTOOLS_TIME_ZONE` | Optional IANA zone for tools.fit dates. tools.fit defaults to `Europe/London`. |
+
+## tools.fit
+
+The `fittools_*` tools read the owner's own gym tracker and food diary from tools.fit, through its read-only owner API (`/api/owner/*`, documented in that repo's `OWNER-API.md`). This server only forwards the request with a shared secret; tools.fit does the shaping.
+
+To switch it on:
+
+1. Generate a secret: `openssl rand -base64 48`.
+2. On the **tools.fit** Vercel project set `OWNER_API_TOKEN` to it and `OWNER_API_EMAIL` to your tools.fit account email, then redeploy.
+3. On **this** project set `FITTOOLS_API_TOKEN` to the same secret, then redeploy.
+4. Reconnect the connector in Claude or ChatGPT if the new tools do not appear (clients cache the tool list).
+
+With `FITTOOLS_API_TOKEN` unset the tools are not registered and this is a WHOOP-only server. The token never reaches an MCP client.
 
 ## Maintenance
 
 - **Redeploy:** `vercel deploy --prod`. You can also push to the linked Git repo, if one is connected.
-- **Run tests:** `npm test`. There are 48 tests against a mock WHOOP API, covering OAuth, token refresh and rotation, auth enforcement, the tools, pagination and errors.
+- **Run tests:** `npm test`. The tests run against a mock WHOOP API and a mock tools.fit, covering OAuth, token refresh and rotation, auth enforcement, the tools, pagination and errors.
 - **Local dev:** `vercel env pull .env.development.local`, then `npm run dev`. Without a Blob token, local dev uses in-memory storage.
 - **WHOOP disconnected** (a tool says "WHOOP authorisation required"): visit `https://<domain>/whoop/connect` again.
 - **Revoke ChatGPT/Claude access:** change `MCP_TOKEN_VERSION`, then redeploy. Every client has to reconnect.
